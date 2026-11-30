@@ -301,6 +301,13 @@ p.rp-note { margin: 0; border-bottom: 0; }
 /* Tab MKT của tôi */
 .xtop{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;margin:14px 0 10px}
 .xsum{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;min-width:0}.xsum b{font-size:20px;display:block;line-height:1.1}
+.xtop{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sum cal" "hg cal";column-gap:18px;row-gap:12px;align-items:start}
+.xtop>.xsum{grid-area:sum}.xtop>.xcal{grid-area:cal}.xtop>.xhg{grid-area:hg;min-width:0}
+@media(max-width:700px){.xtop{grid-template-areas:"sum cal" "hg hg"}}
+.xhg h3{margin:0 0 6px;font-size:14px}
+.xhg ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 18px}
+.xhg li{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.xhn{min-width:0}.xhc{white-space:nowrap;color:var(--muted)}.xhc b{color:var(--fg)}
 .xcal{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;width:224px;flex:none}
 .xcal h3{margin:0 0 6px;font-size:13px;text-align:center}
 .xg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px}
@@ -1307,7 +1314,12 @@ function xcal() {
 function viewMKT() {
   var done = MKT.filter(function (r) { return r.th; }).length, tnd = 0, tpm = 0, tmu = 0;
   MKT.forEach(function (r) { if (r.th) { tnd += xnv(r, "nd") || 0; tpm += xnv(r, "pmh") || 0; tmu += xnv(r, "mua") || 0; } });
-  var h = '<div class="xtop"><div class="xsum"><div><b>' + MKT.length + "</b>KH số lượng</div><div><b>" + done + "</b>Thực hiện</div><div><b>" + (MKT.length - done) + "</b>Chưa thực hiện</div><div><b>" + tnd + "</b>ND tham dự</div><div><b>" + tpm + "</b>ND đăng ký PMH</div><div><b>" + tmu + "</b>ND mua hàng</div></div>" + xcal() + "</div>";
+  /* Hoạt động: số cuộc theo từng tên hoạt động (kế hoạch / đã thực hiện) */
+  var HG = {}; MKT.forEach(function (r) { var g = HG[r.hd] = HG[r.hd] || { k: 0, t: 0 }; g.k++; if (r.th) g.t++; });
+  var hks = Object.keys(HG).sort(function (a, b) { return HG[b].k - HG[a].k || (a < b ? -1 : 1); });
+  var hdBox = hks.length ? '<div class="xhg"><h3>Hoạt động</h3><ul>' + hks.map(function (k) { var g = HG[k];
+    return '<li><span class="xhn">' + esc(k) + '</span><span class="xhc"><b>' + g.k + ' cuộc</b>' + (g.t ? ' · đã làm ' + g.t : "") + "</span></li>"; }).join("") + "</ul></div>" : "";
+  var h = '<div class="xtop"><div class="xsum"><div><b>' + MKT.length + "</b>KH số lượng</div><div><b>" + done + "</b>Thực hiện</div><div><b>" + (MKT.length - done) + "</b>Chưa thực hiện</div><div><b>" + tnd + "</b>ND tham dự</div><div><b>" + tpm + "</b>ND đăng ký PMH</div><div><b>" + tmu + "</b>ND mua hàng</div></div>" + xcal() + hdBox + "</div>";
   if (MKS.sel) { var rs = MKT.filter(function (r) { return r.kh === MKS.sel; });
     h += '<div class="xdayp"><div class="xh"><span>' + xdn(MKS.sel) + ", " + xdmy(MKS.sel) + " · " + rs.length + ' hoạt động</span><button data-xx="1">Xem cả tháng</button></div>' + (rs.length ? rs.map(xcard).join("") : '<div class="m">Không có hoạt động MKT ngày này.</div>') + "</div>"; }
   var F = [["all", "Tất cả"]].concat(WK.map(function (r, i) { return ["Tuần " + (i + 1), "Tuần " + (i + 1) + " (" + r[0] + "–" + r[1] + ")"]; })).concat([ ["no", "Chưa thực hiện"], ["ok", "Đã thực hiện"]]);
