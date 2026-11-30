@@ -364,7 +364,7 @@ table.xmt{width:100%;border-collapse:collapse;background:var(--surface);font-siz
 
 <div class="wrap">
   <header>
-    <h1 id="ttl">Sổ doanh số</h1>
+    <h1 id="ttl">Nguyễn Duy Khánh</h1>
     <p id="sub"></p>
     <div class="msw" id="msw"></div>
   </header>
@@ -1438,7 +1438,6 @@ if (!TABS.some(function (x) { return x[0] === S.tab; })) S.tab = "kh";
 function viewKH() { return viewEntry("kh"); }
 function render() {
   var v = document.getElementById("view");
-  document.getElementById("ttl").textContent = S.tab === "bc" ? "Mục tiêu & kết quả ngày" : "Báo cáo ngày";
   document.getElementById("tabs").innerHTML = TABS.map(function (t) { return '<button class="tab" role="tab" data-act="tab" data-v="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + "</button>"; }).join("");
   if (S.tab === "map") { v.innerHTML = ""; showMap(true); return; } showMap(false);
   var body = S.tab === "th" ? viewEntry("th") : S.tab === "bc" ? viewReport() : S.tab === "mkt" ? viewMKT() : S.tab === "khw" ? viewKHW() : viewKH();
@@ -1483,8 +1482,8 @@ function setDD(ds) {
   if (!ds || ds.slice(0, 7) !== MONTH) return;
   S.dd = ds; S.e.kh.date = ds; S.e.th.date = ds; S.edit = null; render();
 }
-document.getElementById("ttl").textContent = "Báo cáo ngày";
-document.getElementById("sub").textContent = SE_NAME + " · SE Tân Châu · " + D.agents.length + " đại lý";
+document.getElementById("ttl").textContent = SE_NAME;
+document.getElementById("sub").textContent = "T03 SE Tân Châu - 33 Đại lí";
 if (MLIST.length > 1) document.getElementById("msw").innerHTML = MLIST.map(function (m) { return '<a class="mswb" href="?m=' + m + '"' + (m === MONTH ? ' aria-current="true"' : "") + ">Tháng " + +m.slice(5) + "/" + m.slice(0, 4) + "</a>"; }).join("");
 
 var view = document.getElementById("view");
