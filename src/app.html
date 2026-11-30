@@ -304,7 +304,12 @@ p.rp-note { margin: 0; border-bottom: 0; }
 .xtop{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sum cal" "hg cal";column-gap:18px;row-gap:12px;align-items:start}
 .xtop>.xsum{grid-area:sum}.xtop>.xcal{grid-area:cal}.xtop>.xhg{grid-area:hg;min-width:0}
 @media(max-width:700px){.xtop{grid-template-areas:"sum cal" "hg hg"}}
-.xhg h3{margin:0 0 6px;font-size:14px}
+.xhg summary{list-style:none;display:flex;align-items:baseline;gap:8px;cursor:default;margin:0 0 6px}
+.xhg summary::-webkit-details-marker{display:none}
+.xhg h3{margin:0;font-size:14px}.xhs{display:none;font-size:12.5px;color:var(--muted)}
+@media(max-width:700px){.xhg summary{cursor:pointer;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:0}
+.xhs{display:inline}.xhg summary::after{content:"▾ Xem";margin-left:auto;font-size:12.5px;font-weight:700;color:var(--accent)}
+.xhg[open] summary::after{content:"▴ Ẩn"}.xhg[open] summary{margin-bottom:6px}}
 .xhg ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 18px}
 .xhg li{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
 .xhn{min-width:0}.xhc{white-space:nowrap;color:var(--muted)}.xhc b{color:var(--fg)}
@@ -1317,8 +1322,10 @@ function viewMKT() {
   /* Hoạt động: số cuộc theo từng tên hoạt động (kế hoạch / đã thực hiện) */
   var HG = {}; MKT.forEach(function (r) { var g = HG[r.hd] = HG[r.hd] || { k: 0, t: 0 }; g.k++; if (r.th) g.t++; });
   var hks = Object.keys(HG).sort(function (a, b) { return HG[b].k - HG[a].k || (a < b ? -1 : 1); });
-  var hdBox = hks.length ? '<div class="xhg"><h3>Hoạt động</h3><ul>' + hks.map(function (k) { var g = HG[k];
-    return '<li><span class="xhn">' + esc(k) + '</span><span class="xhc"><b>' + g.k + ' cuộc</b>' + (g.t ? ' · đã làm ' + g.t : "") + "</span></li>"; }).join("") + "</ul></div>" : "";
+  /* Máy tính: luôn mở. Điện thoại: thu gọn, bấm vào mới hiện */
+  var wide = !(window.matchMedia && window.matchMedia("(max-width: 700px)").matches), hgOpen = wide || MKS.hg;
+  var hdBox = hks.length ? '<details class="xhg"' + (hgOpen ? " open" : "") + '><summary><h3>Hoạt động</h3><span class="xhs">' + hks.length + " loại · " + MKT.length + ' cuộc</span></summary><ul>' + hks.map(function (k) { var g = HG[k];
+    return '<li><span class="xhn">' + esc(k) + '</span><span class="xhc"><b>' + g.k + ' cuộc</b>' + (g.t ? ' · đã làm ' + g.t : "") + "</span></li>"; }).join("") + "</ul></details>" : "";
   var h = '<div class="xtop"><div class="xsum"><div><b>' + MKT.length + "</b>KH số lượng</div><div><b>" + done + "</b>Thực hiện</div><div><b>" + (MKT.length - done) + "</b>Chưa thực hiện</div><div><b>" + tnd + "</b>ND tham dự</div><div><b>" + tpm + "</b>ND đăng ký PMH</div><div><b>" + tmu + "</b>ND mua hàng</div></div>" + xcal() + hdBox + "</div>";
   if (MKS.sel) { var rs = MKT.filter(function (r) { return r.kh === MKS.sel; });
     h += '<div class="xdayp"><div class="xh"><span>' + xdn(MKS.sel) + ", " + xdmy(MKS.sel) + " · " + rs.length + ' hoạt động</span><button data-xx="1">Xem cả tháng</button></div>' + (rs.length ? rs.map(xcard).join("") : '<div class="m">Không có hoạt động MKT ngày này.</div>') + "</div>"; }
@@ -1335,6 +1342,8 @@ function viewMKT() {
   return h + mob + desk;
 }
 document.getElementById("view").addEventListener("click", function (ev) {
+  var sm = ev.target.closest(".xhg summary");
+  if (sm) { if (!(window.matchMedia && window.matchMedia("(max-width: 700px)").matches)) ev.preventDefault(); else setTimeout(function () { MKS.hg = sm.parentNode.open; }, 0); return; }
   var d = ev.target.closest("[data-xd]"), f = ev.target.closest("[data-xf]"), x = ev.target.closest("[data-xx]");
   if (d) { var v = d.getAttribute("data-xd"); if (MKS.sel === v) { MKS.sel = null; MKS.f = "all"; } else { MKS.sel = v; MKS.f = xwk(v); } render(); }
   else if (f) { MKS.f = f.getAttribute("data-xf"); if (MKS.sel && MKS.f !== xwk(MKS.sel)) MKS.sel = null; render(); }
