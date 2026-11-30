@@ -64,6 +64,19 @@ input[type=text], input[type=date], input[type=number], select { font: inherit; 
 .panel.flush { padding: 0; overflow: hidden; }
 .tile.kwnow { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .tile.kwtot { background: var(--tint); }
+.tile.kwt { cursor: pointer; }
+.tile.kwopen { grid-column: 1 / -1; }
+.kwx { float: right; text-transform: none; letter-spacing: 0; color: var(--accent); font-weight: 700; }
+.kwd { margin-top: 10px; }
+.kwd table { min-width: 0; }
+.kwl { display: none; list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.kwl li { padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.kwl li:last-child { border-bottom: 0; }
+.kwl .kwls { background: var(--tint); }
+.kln, .klv { display: flex; justify-content: space-between; gap: 10px; }
+.kln b { font-weight: 600; } .klv { color: var(--muted); font-size: 12.5px; margin-top: 2px; font-variant-numeric: tabular-nums; } .klv b { color: var(--fg); }
+@media (max-width: 560px) { .kwl { display: block; } .kwd { display: none; } }
+@media (max-width: 560px) { .kwd th, .kwd td { padding: 7px 5px; font-size: 12.5px; letter-spacing: 0; } .kwd th { font-size: 10.5px; } .kwd td:first-child { min-width: 6.5em; } }
 .kwth { margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; }
 tr.kwtr td { background: var(--tint); }
 .panel h2, h2.sec { font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; margin: 0 0 10px; }
@@ -358,7 +371,7 @@ table.xmt{width:100%;border-collapse:collapse;background:var(--surface);font-siz
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>/* Tự cập nhật: nếu trên mạng đã có bản mới hơn bản đang mở (bộ nhớ đệm của điện thoại) thì tải lại 1 lần */
-(function () { var V = "7df03badfb"; try { fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { t = (t || "").trim(); if (t && t !== V) { var k = "sdsse_upd_" + t; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); location.reload(); } } }).catch(function () {}); } catch (e) {} })();</script>
+(function () { var V = "50d8c8d365"; try { fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { t = (t || "").trim(); if (t && t !== V) { var k = "sdsse_upd_" + t; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); location.reload(); } } }).catch(function () {}); } catch (e) {} })();</script>
 <script src="config.js"></script>
 <script>
 window.__startApp = function () {
@@ -1366,6 +1379,8 @@ document.getElementById("view").addEventListener("change", function (ev) {
 });
 xToday();
 /* ---------- KH Tuần: tổng kế hoạch từng tuần theo file KHDS ---------- */
+var KWSEL = -1;
+document.getElementById("view").addEventListener("click", function (ev) { var t = ev.target.closest("[data-kw]"); if (!t || ev.target.closest(".kwd")) return; var i = +t.getAttribute("data-kw"); KWSEL = KWSEL === i ? -1 : i; render(); });
 function viewKHW() {
   var W = WK.map(function () { return { t: 0, v: 0, l: 0, ag: {} }; }), tot = { t: 0, v: 0, l: 0, ag: {} }, bySp = {};
   D.plan.forEach(function (l) {
@@ -1381,9 +1396,31 @@ function viewKHW() {
   function thLine(th, kh) { var pc = kh.v > 0 ? Math.round(th.v / kh.v * 100) : null; return '<p class="kwth">TH: <b>' + nf0.format(th.v) + " đ</b> · " + fmt(th.t) + " thùng" + (pc != null ? ' · <b class="' + (pc >= 100 ? "good" : "bad") + '">' + pc + "%</b>" : "") + "</p>"; }
   var cw = weekOf(todayStr()) - 1;
   var h = '<section class="panel" style="margin-top:14px"><h2>Tổng kế hoạch theo tuần · tháng ' + M + "/" + Y + '</h2><p class="meta" style="margin:-4px 0 12px">Theo file KHDS tháng ' + M + ". Tuần " + WK.map(function (r, i) { return (i + 1) + ": " + r[0] + "–" + r[1]; }).join(", ") + ".</p>";
+  /* TH theo sản phẩm từng tuần */
+  var thSp = {}; ACT.forEach(function (e) { var i = e.w - 1; if (i < 0 || i > 3) return; var g = (P[e.sp] || {}).gr || e.sp; var r = thSp[g] = thSp[g] || { t: [0, 0, 0, 0], v: [0, 0, 0, 0] }; r.t[i] += e.thung; r.v[i] += e.thung * priceOf(e.sp); });
+  /* i = 0..3: tuần; i = 4: cả tháng (cộng 4 tuần) */
+  function at(a, i) { return i === 4 ? a[0] + a[1] + a[2] + a[3] : a[i]; }
+  function detail(i) {
+    var Z = { w: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0] };
+    var gs2 = {}; Object.keys(bySp).forEach(function (g) { if (at(bySp[g].w, i)) gs2[g] = 1; }); Object.keys(thSp).forEach(function (g) { if (at(thSp[g].t, i)) gs2[g] = 1; });
+    var ks = Object.keys(gs2).sort(function (a, b) { return at((bySp[b] || Z).v, i) - at((bySp[a] || Z).v, i); });
+    if (!ks.length) return '<p class="meta">Không có kế hoạch.</p>';
+    var kt = 0, kv = 0, tv = 0, li = "";
+    ks.forEach(function (g) { var k = bySp[g] || Z, t = thSp[g] || Z, kw = at(k.w, i), kvv = at(k.v, i), tvv = at(t.v, i);
+      li += '<li><div class="kln"><b>' + esc(g) + "</b><span>" + (kw ? fmt(kw) + " thùng" : "–") + '</span></div><div class="klv"><span>KH ' + (kvv ? nf0.format(kvv) : "–") + "</span><span>TH <b>" + (tvv ? nf0.format(tvv) : "–") + "</b></span></div></li>"; });
+    var kl = 0, kk = 0, kt2 = 0; ks.forEach(function (g) { var k = bySp[g] || Z, t = thSp[g] || Z; kl += at(k.w, i); kk += at(k.v, i); kt2 += at(t.v, i); });
+    li = '<ul class="kwl">' + li + '<li class="kwls"><div class="kln"><b>Tổng</b><span><b>' + fmt(kl) + ' thùng</b></span></div><div class="klv"><span>KH <b>' + nf0.format(kk) + "</b></span><span>TH <b>" + nf0.format(kt2) + "</b></span></div></li></ul>";
+    return li + '<div class="scroll kwd"><table><thead><tr><th>Sản phẩm</th><th class="num">Thùng KH</th><th class="num">DS KH (đ)</th><th class="num">DS TH (đ)</th></tr></thead><tbody>' +
+      ks.map(function (g) { var k = bySp[g] || Z, t = thSp[g] || Z, kw = at(k.w, i), kvv = at(k.v, i), tvv = at(t.v, i); kt += kw; kv += kvv; tv += tvv;
+        return "<tr><td>" + esc(g) + "</td>" + cell(kw) + '<td class="num">' + (kvv ? nf0.format(kvv) : "–") + '</td><td class="num">' + (tvv ? "<b>" + nf0.format(tvv) + "</b>" : "–") + "</td></tr>"; }).join("") +
+      '</tbody><tfoot><tr><td><b>Tổng</b></td><td class="num"><b>' + fmt(kt) + '</b></td><td class="num"><b>' + nf0.format(kv) + '</b></td><td class="num"><b>' + nf0.format(tv) + "</b></td></tr></tfoot></table></div>";
+  }
   h += '<div class="tiles">' + W.map(function (w, i) {
-    return '<div class="tile' + (i === cw ? " kwnow" : "") + '"><p class="k">Tuần ' + (i + 1) + " · " + WK[i][0] + "–" + WK[i][1] + "/" + M + (i === cw ? " · tuần này" : "") + '</p><p class="v">' + nf0.format(w.t) + ' thùng</p><p class="s">' + nf0.format(w.v) + " đ<br>" + Object.keys(w.ag).length + " đại lý · " + (tot.v ? Math.round(w.v / tot.v * 100) : 0) + "% tháng</p>" + thLine(TW[i], w) + "</div>";
-  }).join("") + '<div class="tile kwtot"><p class="k">Cả tháng</p><p class="v">' + nf0.format(tot.t) + ' thùng</p><p class="s">' + nf0.format(tot.v) + " đ<br>" + Object.keys(tot.ag).length + " đại lý</p>" + thLine(ttot, tot) + "</div></div>";
+    var op = KWSEL === i;
+    return '<div class="tile kwt' + (i === cw ? " kwnow" : "") + (op ? " kwopen" : "") + '" data-kw="' + i + '" role="button" tabindex="0" aria-expanded="' + op + '"><p class="k">Tuần ' + (i + 1) + " · " + WK[i][0] + "–" + WK[i][1] + "/" + M + (i === cw ? " · tuần này" : "") +
+      '<span class="kwx">' + (op ? "▴ Thu gọn" : "▾ Chi tiết") + '</span></p><p class="v">' + nf0.format(w.v) + ' đ</p><p class="s">' + fmt(w.t) + " thùng · " + Object.keys(w.ag).length + " đại lý · " + (tot.v ? Math.round(w.v / tot.v * 100) : 0) + "% tháng</p>" + thLine(TW[i], w) + (op ? detail(i) : "") + "</div>";
+  }).join("") + (function () { var op = KWSEL === 4;
+    return '<div class="tile kwt kwtot' + (op ? " kwopen" : "") + '" data-kw="4" role="button" tabindex="0" aria-expanded="' + op + '"><p class="k">Cả tháng<span class="kwx">' + (op ? "▴ Thu gọn" : "▾ Chi tiết") + '</span></p><p class="v">' + nf0.format(tot.v) + ' đ</p><p class="s">' + fmt(tot.t) + " thùng · " + Object.keys(tot.ag).length + " đại lý</p>" + thLine(ttot, tot) + (op ? detail(4) : "") + "</div>"; })() + "</div>";
   var gs = Object.keys(bySp).sort(function (a, b) { var x = bySp[a].v.reduce(function (s, n) { return s + n; }, 0), y = bySp[b].v.reduce(function (s, n) { return s + n; }, 0); return y - x; });
   h += '<h2 style="margin-top:18px">Theo sản phẩm (số thùng)</h2><div class="scroll"><table><thead><tr><th>Sản phẩm</th>' + WK.map(function (r, i) { return '<th class="num">T' + (i + 1) + "<br>" + r[0] + "–" + r[1] + "</th>"; }).join("") + '<th class="num">Tổng thùng</th><th class="num">Doanh số (đ)</th></tr></thead><tbody>' +
     gs.map(function (g) { var r = bySp[g], t = r.w.reduce(function (s, n) { return s + n; }, 0), v = r.v.reduce(function (s, n) { return s + n; }, 0);
