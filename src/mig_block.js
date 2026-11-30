@@ -97,5 +97,25 @@
         await Promise.all(Object.keys(want11).filter(function (id) { return !have11[id]; }).map(function (id) { return DB.collection("kh").doc(id).set(want11[id]); }));
         await meta.set({ kh11: true }, { merge: true });
       }
+      /* Kế hoạch các tháng sau (từ tháng 12): mỗi tuần của file KHDS đặt vào ngày đi tuyến đầu tiên của đại lí trong tuần (tuyến gồm phần anh đã đổi trên web); chỉ thêm dòng còn thiếu */
+      for (var mk2 in DM) {
+        if (mk2 <= "2026-11") continue;
+        var flag = "kh_" + mk2.replace("-", "_"); if (md[flag]) continue;
+        var rsM = await DB.collection("route").get(), RTM = {}; rsM.docs.forEach(function (d) { var x = d.data(); if (x && x.day) RTM[d.id] = x.day; });
+        var yy = +mk2.slice(0, 4), mm = +mk2.slice(5, 7), lastM = new Date(yy, mm, 0).getDate();
+        var WM = [[1, 7], [8, 14], [15, 21], [22, lastM]], PM = {}, wantM = {}, tM = Date.now();
+        DM[mk2].plan.forEach(function (l) { (PM[l[0]] = PM[l[0]] || []).push(l); });
+        D.agents.forEach(function (a) {
+          var rd = RTM[a.m] ? (RTM[a.m] === "none" ? "" : RTM[a.m]) : (a.d || ""); if (!rd) return;
+          WM.forEach(function (rg, wi) {
+            var dt = ""; for (var d = rg[0]; d <= rg[1]; d++) { var ds = mk2 + "-" + pad(d); if (keyOfDate(ds) === rd) { dt = ds; break; } }
+            if (!dt) return;
+            (PM[a.m] || []).forEach(function (l) { var q = l[5 + wi]; if (q > 0) wantM[docId(dt, a.m, l[1])] = { date: dt, khbl: a.m, sp: l[1], thung: q, ts: tM++ }; });
+          });
+        });
+        var haveM = {}; (await DB.collection("kh").get()).docs.forEach(function (d) { haveM[d.id] = 1; });
+        await Promise.all(Object.keys(wantM).filter(function (id) { return !haveM[id]; }).map(function (id) { return DB.collection("kh").doc(id).set(wantM[id]); }));
+        var fo = {}; fo[flag] = true; await meta.set(fo, { merge: true });
+      }
     } catch (e) {}
   })();
