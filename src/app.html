@@ -1,5 +1,11 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Sổ doanh số SE</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1a695b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sổ DS SE">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: thanh tab dính phía trên; tab Kế hoạch và Thực hiện cùng một khung nhập (thẻ ngày hiển thị, dải tuyến trong ngày, hàng ô nhập, bảng dòng đã nhập có sửa và xóa); Báo cáo và Lịch là bảng số liệu cuộn ngang trong khung riêng */
@@ -207,6 +213,8 @@ td.bl { color: #1a1ac8; }
 .ovb img { max-width: 100%; height: auto; border: 1px solid var(--line); }
 .ovb p { margin: 0; font-size: 13px; color: var(--muted); }
 .rfw { margin: 2px 0 0; padding: 0 4px; }
+.rfw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nfo { font-size: 12.5px; color: var(--muted); }
 .rfb { appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; color: var(--accent); background: var(--surface); border: 1px solid var(--accent); border-radius: 6px; padding: 5px 12px; }
 .msw { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .mswb { font-size: 13px; font-weight: 600; text-decoration: none; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); color: #fff; background: transparent; }
@@ -585,7 +593,7 @@ function dateCard(dd, td) {
   if (S.dp) h += '<div class="dpick"><button class="ib wide" data-act="dstep" data-v="-1" aria-label="Ngày trước">‹ Trước</button><input type="date" id="dd" min="' + MONTH + '-01" max="' + MONTH + "-" + pad(LAST) + '" value="' + esc(dd) + '" aria-label="Chọn ngày hiển thị"><button class="ib wide" data-act="dstep" data-v="1" aria-label="Ngày sau">Sau ›</button><button class="ib wide" data-act="dtoday">Hôm nay</button></div>';
   h += "</div>";
   h += '<div class="bk" role="status">' + bkHtml() + "</div>";
-  if (S.tab === "bc") h += '<div class="rfw"><button class="rfb" type="button" data-act="refresh">↻ Làm mới</button></div>';
+  if (S.tab === "bc") h += '<div class="rfw"><button class="rfb" type="button" data-act="refresh">↻ Làm mới</button>' + notifBtn() + "</div>";
   return h;
 }
 function viewEntry(k) {
@@ -858,12 +866,34 @@ function rpSet(sc, key, raw, forId) {
   var id = sc === "cfg" ? "cfg" : (forId || S.dd), doc = Object.assign({}, rpDoc(id)), v = String(raw);
   var isText = /_(nn|gp)$/.test(key) || /^(terr|tsm|mdo|dt_)/.test(key);
   if (isText) doc[key] = v; else if (v.trim() === "") delete doc[key]; else doc[key] = v.trim();
+  var ndChanged = key === "kq_ndcd" && has(v.trim()) && String(rpDoc(id)[key] || "") !== v.trim();
   if (TTK.test(key)) { if (has(doc[key])) doc["ts_" + key] = Date.now(); else delete doc["ts_" + key]; }
+  if (ndChanged) notifyNd(id);
   if (TTK.test(key)) setTimeout(function () { var inp = document.querySelector('input[data-rp="' + key + '"]'); if (!inp) return; var td = inp.parentNode, old = td.querySelector(".tsn"); if (old) old.remove(); td.insertAdjacentHTML("beforeend", tsNote(key)); }, 0);
   S.rp[id] = doc; lsSet("rp", S.rp); markSaved(); toast("Đã lưu");
   if (DB) DB.collection("rp").doc(id).set(doc).catch(function () { toast("Chưa lưu được lên đám mây"); });
   clearTimeout(S.rpT); S.rpT = setTimeout(softRender, 350);
 }
+
+/* ---------- Thông báo trên điện thoại khi nhập "Số ND đã chuyển đổi mua hàng" ---------- */
+var SWREG = null;
+try { if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").then(function (r) { SWREG = r; }).catch(function () {}); } catch (e) {}
+function notifState() {
+  if (!("Notification" in window)) return (/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches))) ? "ios" : "no";
+  return Notification.permission; }
+function notifyNd(id) {
+  clearTimeout(S.ndT); S.ndT = setTimeout(function () {
+    if (notifState() !== "granted") return;
+    var title = "Đã nhập Số ND chuyển đổi ngày " + id.slice(8, 10) + "/" + id.slice(5, 7), opt = { body: "Số ND đã chuyển đổi mua hàng", icon: "icon-192.png", badge: "icon-192.png", tag: "ndcd-" + id };
+    (SWREG ? SWREG.showNotification(title, opt) : Promise.reject()).catch(function () { try { new Notification(title, opt); } catch (e) {} });
+  }, 1200); }
+function notifBtn() {
+  var st = notifState();
+  if (st === "granted") return '<span class="nfo">🔔 Đã bật thông báo</span>';
+  if (st === "denied") return '<span class="nfo">🔕 Thông báo đang bị chặn — mở cài đặt trình duyệt để cho phép</span>';
+  if (st === "ios") return '<span class="nfo">🔔 iPhone: bấm Chia sẻ → Thêm vào MH chính, mở web từ biểu tượng đó rồi bật thông báo</span>';
+  if (st === "no") return "";
+  return '<button class="rfb" type="button" data-act="notif">🔔 Bật thông báo</button>'; }
 
 /* ---------- Xuất hình ảnh báo cáo ---------- */
 function drawReport(R) {
@@ -1509,6 +1539,9 @@ view.addEventListener("click", function (ev) {
   else if (act === "dp") { S.dp = !S.dp; render(); }
   else if (act === "dstep") { var d0 = new Date(+S.dd.slice(0, 4), +S.dd.slice(5, 7) - 1, +S.dd.slice(8, 10) + (+t.getAttribute("data-v"))); setDD(d0.getFullYear() + "-" + pad(d0.getMonth() + 1) + "-" + pad(d0.getDate())); }
   else if (act === "dtoday") { setDD(todayStr()); }
+  else if (act === "notif") {
+    try { Notification.requestPermission().then(function (r) { if (r === "granted") { toast("Đã bật thông báo"); (SWREG ? SWREG.showNotification("Sổ doanh số SE", { body: "Thông báo đã bật. Khi nhập Số ND chuyển đổi, máy sẽ báo.", icon: "icon-192.png" }) : Promise.reject()).catch(function () { try { new Notification("Sổ doanh số SE", { body: "Thông báo đã bật." }); } catch (e) {} }); } render(); }); } catch (x) { toast("Máy chưa hỗ trợ thông báo"); }
+  }
   else if (act === "refresh") {
     var fe = document.activeElement; if (fe && fe.hasAttribute && fe.hasAttribute("data-rp")) { clearTimeout(fe._rt); if (fe._saved !== fe.value) rpSet(fe.getAttribute("data-sc"), fe.getAttribute("data-rp"), fe.value); }
     try { sessionStorage.setItem("sdsse_rtab", S.tab); sessionStorage.setItem("sdsse_rdd", S.dd); } catch (x) {}
