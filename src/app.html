@@ -898,7 +898,7 @@ function notifyNd(id, key, val) {
   }, 800); }
 function notifBtn() {
   var st = notifState();
-  if (st === "granted") return '<button class="rfb" type="button" data-act="notiftest">🔔 Đã bật · Thử thông báo</button>';
+  if (st === "granted") return '<span class="nfo">🔔 Đã bật thông báo</span>';
   if (st === "denied") return '<span class="nfo">🔕 Thông báo đang bị chặn — mở cài đặt trình duyệt để cho phép</span>';
   if (st === "ios") return '<span class="nfo">🔔 iPhone: bấm Chia sẻ → Thêm vào MH chính, mở web từ biểu tượng đó rồi bật thông báo</span>';
   if (st === "no") return "";
