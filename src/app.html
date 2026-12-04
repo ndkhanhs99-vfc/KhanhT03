@@ -866,9 +866,9 @@ function rpSet(sc, key, raw, forId) {
   var id = sc === "cfg" ? "cfg" : (forId || S.dd), doc = Object.assign({}, rpDoc(id)), v = String(raw);
   var isText = /_(nn|gp)$/.test(key) || /^(terr|tsm|mdo|dt_)/.test(key);
   if (isText) doc[key] = v; else if (v.trim() === "") delete doc[key]; else doc[key] = v.trim();
-  var ndChanged = key === "kq_ndcd" && has(v.trim()) && String(rpDoc(id)[key] || "") !== v.trim();
+  var ndChanged = (key === "kq_ndcd" || key === "tg_ndcd") && has(v.trim()) && String(rpDoc(id)[key] || "") !== v.trim();
   if (TTK.test(key)) { if (has(doc[key])) doc["ts_" + key] = Date.now(); else delete doc["ts_" + key]; }
-  if (ndChanged) notifyNd(id);
+  if (ndChanged) notifyNd(id, key, v.trim());
   if (TTK.test(key)) setTimeout(function () { var inp = document.querySelector('input[data-rp="' + key + '"]'); if (!inp) return; var td = inp.parentNode, old = td.querySelector(".tsn"); if (old) old.remove(); td.insertAdjacentHTML("beforeend", tsNote(key)); }, 0);
   S.rp[id] = doc; lsSet("rp", S.rp); markSaved(); toast("Đã lưu");
   if (DB) DB.collection("rp").doc(id).set(doc).catch(function () { toast("Chưa lưu được lên đám mây"); });
@@ -881,15 +881,24 @@ try { if ("serviceWorker" in navigator && location.protocol === "https:") naviga
 function notifState() {
   if (!("Notification" in window)) return (/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches))) ? "ios" : "no";
   return Notification.permission; }
-function notifyNd(id) {
+/* Hiện thông báo: ưu tiên qua service worker (iPhone/Android bắt buộc), dự phòng new Notification (máy tính) */
+function showNotif(title, opt) {
+  opt = Object.assign({ icon: "icon-192.png", badge: "icon-192.png", renotify: true }, opt || {});
+  var viaSW = function () {
+    if (!("serviceWorker" in navigator)) return Promise.reject();
+    var rd = SWREG ? Promise.resolve(SWREG) : navigator.serviceWorker.getRegistration();
+    return Promise.race([rd, new Promise(function (_, no) { setTimeout(no, 4000); })]).then(function (r) { if (!r) throw 0; return r.showNotification(title, opt); });
+  };
+  return viaSW().catch(function () { try { new Notification(title, opt); return true; } catch (e) { toast("Máy chưa hiện được thông báo"); } }); }
+function notifyNd(id, key, val) {
   clearTimeout(S.ndT); S.ndT = setTimeout(function () {
     if (notifState() !== "granted") return;
-    var title = "Đã nhập Số ND chuyển đổi ngày " + id.slice(8, 10) + "/" + id.slice(5, 7), opt = { body: "Số ND đã chuyển đổi mua hàng", icon: "icon-192.png", badge: "icon-192.png", tag: "ndcd-" + id };
-    (SWREG ? SWREG.showNotification(title, opt) : Promise.reject()).catch(function () { try { new Notification(title, opt); } catch (e) {} });
-  }, 1200); }
+    var kind = key === "tg_ndcd" ? "Mục tiêu" : "Kết quả";
+    showNotif("Đã nhập Số ND chuyển đổi ngày " + id.slice(8, 10) + "/" + id.slice(5, 7), { body: kind + ": " + val + " ND", tag: "ndcd-" + id + "-" + key });
+  }, 800); }
 function notifBtn() {
   var st = notifState();
-  if (st === "granted") return '<span class="nfo">🔔 Đã bật thông báo</span>';
+  if (st === "granted") return '<button class="rfb" type="button" data-act="notiftest">🔔 Đã bật · Thử thông báo</button>';
   if (st === "denied") return '<span class="nfo">🔕 Thông báo đang bị chặn — mở cài đặt trình duyệt để cho phép</span>';
   if (st === "ios") return '<span class="nfo">🔔 iPhone: bấm Chia sẻ → Thêm vào MH chính, mở web từ biểu tượng đó rồi bật thông báo</span>';
   if (st === "no") return "";
@@ -1541,8 +1550,9 @@ view.addEventListener("click", function (ev) {
   else if (act === "dstep") { var d0 = new Date(+S.dd.slice(0, 4), +S.dd.slice(5, 7) - 1, +S.dd.slice(8, 10) + (+t.getAttribute("data-v"))); setDD(d0.getFullYear() + "-" + pad(d0.getMonth() + 1) + "-" + pad(d0.getDate())); }
   else if (act === "dtoday") { setDD(todayStr()); }
   else if (act === "notif") {
-    try { Notification.requestPermission().then(function (r) { if (r === "granted") { toast("Đã bật thông báo"); (SWREG ? SWREG.showNotification("Sổ doanh số SE", { body: "Thông báo đã bật. Khi nhập Số ND chuyển đổi, máy sẽ báo.", icon: "icon-192.png" }) : Promise.reject()).catch(function () { try { new Notification("Sổ doanh số SE", { body: "Thông báo đã bật." }); } catch (e) {} }); } render(); }); } catch (x) { toast("Máy chưa hỗ trợ thông báo"); }
+    try { Notification.requestPermission().then(function (r) { if (r === "granted") { toast("Đã bật thông báo"); showNotif("Sổ doanh số SE", { body: "Thông báo đã bật. Khi nhập Số ND chuyển đổi, máy sẽ báo.", tag: "test" }); } else toast("Chưa được cho phép thông báo"); render(); }); } catch (x) { toast("Máy chưa hỗ trợ thông báo"); }
   }
+  else if (act === "notiftest") { toast("Đang gửi thông báo thử…"); showNotif("Sổ doanh số SE", { body: "Thông báo thử — máy đã nhận được.", tag: "test" }); }
   else if (act === "refresh") {
     var fe = document.activeElement; if (fe && fe.hasAttribute && fe.hasAttribute("data-rp")) { clearTimeout(fe._rt); if (fe._saved !== fe.value) rpSet(fe.getAttribute("data-sc"), fe.getAttribute("data-rp"), fe.value); }
     try { sessionStorage.setItem("sdsse_rtab", S.tab); sessionStorage.setItem("sdsse_rdd", S.dd); } catch (x) {}
